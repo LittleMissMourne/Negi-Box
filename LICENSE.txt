@@ -1,0 +1,39 @@
+NEGI BOX LICENCE
+Copyright (c) 2026 Sylvie4Faith/ELFH
+
+1. WHAT THIS COVERS
+The Negi Box program code, translations, logo and layout. It does not cover the
+character art or anything made by other people (see section 5).
+
+2. YOU MAY
+- Download and use Negi Box for free.
+- Study the code and change it for yourself.
+- Share unchanged copies for free, with this licence and all credits included.
+- Share a changed version for free, if you keep this licence, credit Sylvie4Faith/ELFH,
+  say clearly what you changed, and make clear it is not the original.
+- Show it in videos, streams and reviews, including monetised ones, as far as this
+  licence's own material is concerned. The art's terms in section 5 still apply.
+
+3. YOU MAY NOT
+- Sell it, or put it behind a paywall, paid membership or ad-gated download.
+- Claim it as your own or remove the credits.
+- Add malware, trackers or anything that collects people's data.
+- Suggest that Sylvie4Faith, SEGA, Crypton or Valve endorse your version.
+
+4. MODS
+Mods are not part of Negi Box. They belong to their creators, and their own rules apply.
+
+5. ART AND OTHER PEOPLE'S WORK
+Hatsune Miku, Kagamine Rin and Kagamine Len illustrations (c) Crypton Future Media, Inc.,
+licensed under CC BY-NC 3.0 (https://creativecommons.org/licenses/by-nc/3.0/), resized
+and cropped. No commercial use of the art. Nothing here limits your rights under that licence.
+DivaModLoader, the game and all trademarks belong to their owners. This is an unofficial
+fan project.
+
+6. NO WARRANTY
+Negi Box is provided "as is", without warranty of any kind. Use it at your own risk and
+back up your saves and mods. As far as the law allows, the author is not liable for any
+loss or damage from using it.
+
+7. ENDING
+If you break these terms, your permission to share or change Negi Box ends.
