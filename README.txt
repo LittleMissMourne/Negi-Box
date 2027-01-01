@@ -1,10 +1,10 @@
 Negi Box - Project DIVA Mega Mix+ mod manager, by Sylvie4Faith/ELFH
 
 START
-  Linux:   sudo dnf install python3-tkinter   (one time)
-           unzip, then run  ./run-linux.sh   (or ./install-shortcut.sh for an app menu icon)
-  Windows: unzip, install Python 3 from python.org, double-click run-windows.bat
-It opens in its own desktop window.
+  Linux:   allow NegiBox-x86_64.AppImage to run as a program, then open it.
+  Windows: unzip the whole folder, then open "Negi Box.exe".
+           If Windows shows a blue warning, press More info > Run anyway (the app is not code-signed).
+Nothing else to install. Python is included.
 
 FIRST TIME
   1. Check the game folder on the left (Change... if it is wrong).

@@ -13,14 +13,19 @@ A simple mod manager for Hatsune Miku: Project DIVA Mega Mix+, made by Sylvie4Fa
 ## You need
 
 - The game on Steam and DivaModLoader
-- Python 3 (with tkinter)
 - 7-Zip or bsdtar for .7z and .rar mods
 
 ## Run it
 
-- **Windows:** double-click `run-windows.bat` (not yet tested on Windows)
-- **Linux / Steam Deck:** `bash run-linux.sh`, and set the game's Steam launch option to
+- **Windows:** download the Windows zip from Releases, unzip it all, open `Negi Box.exe`. Python is included.
+  The exe is not code-signed, so Windows may warn you the first time.
+- **Linux / Steam Deck:** download the AppImage from Releases, allow it to run as a program
+  (`chmod +x NegiBox-x86_64.AppImage`) and open it. Python is included. Set the game's Steam launch option to
   `WINEDLLOVERRIDES="dinput8.dll=n,b" %command%`
+
+## From source
+
+`python3 negibox.py` (needs Python 3.8+ with tkinter). The Windows launcher is in `windows/launcher.c`.
 
 ## Credits and licence
 

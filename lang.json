@@ -76,7 +76,8 @@
   "cat_ui": "Interface",
   "cat_patch": "Patches and helpers",
   "cat_other": "Other",
-  "getHelper": "Get {n}"
+  "getHelper": "Get {n}",
+  "nomatch": "No mods match your search."
  },
  "ja": {
   "sub": "Project DIVA Mega Mix+ 用MOD管理ツール",
@@ -155,7 +156,8 @@
   "cat_ui": "インターフェース",
   "cat_patch": "パッチ・補助",
   "cat_other": "その他",
-  "getHelper": "{n}を入手"
+  "getHelper": "{n}を入手",
+  "nomatch": "検索に一致するModはありません。"
  },
  "zh": {
   "sub": "Project DIVA Mega Mix+ 模组管理器",
@@ -234,7 +236,8 @@
   "cat_ui": "界面",
   "cat_patch": "补丁与辅助",
   "cat_other": "其他",
-  "getHelper": "获取 {n}"
+  "getHelper": "获取 {n}",
+  "nomatch": "没有符合搜索条件的模组。"
  },
  "es": {
   "sub": "Gestor de mods para Project DIVA Mega Mix+",
@@ -313,7 +316,8 @@
   "cat_ui": "Interfaz",
   "cat_patch": "Parches y ayudas",
   "cat_other": "Otros",
-  "getHelper": "Descargar {n}"
+  "getHelper": "Descargar {n}",
+  "nomatch": "Ningún mod coincide con tu búsqueda."
  },
  "ru": {
   "sub": "Менеджер модов для Project DIVA Mega Mix+",
@@ -392,6 +396,7 @@
   "cat_ui": "Интерфейс",
   "cat_patch": "Патчи и вспомогательные",
   "cat_other": "Прочее",
-  "getHelper": "Скачать {n}"
+  "getHelper": "Скачать {n}",
+  "nomatch": "По вашему запросу модов не найдено."
  }
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Negi Box - a mod manager for Hatsune Miku: Project DIVA Mega Mix+
-Made by Sylvie4Faith/ELFH. Needs only Python 3.8+ (no extra packages)."""
-import filecmp, gzip, json, os, queue, re, secrets, shutil, subprocess, sys, tempfile, threading, time, webbrowser, zipfile
+Made by Sylvie4Faith/ELFH. """
+import filecmp, gzip, json, os, queue, re, secrets, shutil, subprocess, sys, tempfile, threading, time, webbrowser, zipfile, zlib
 from pathlib import Path
 try:
     import tkinter as tk
@@ -9,6 +9,7 @@ try:
 except ImportError:
     sys.exit("Negi Box needs Tk. Rocky/Fedora: sudo dnf install python3-tkinter   Ubuntu: sudo apt install python3-tk")
 
+VERSION = "1.2"
 HERE = Path(__file__).resolve().parent
 IMG = HERE / "img"
 LANG = json.loads((HERE / "lang.json").read_text(encoding="utf-8"))
@@ -207,8 +208,8 @@ def delete_profile(name):
 # ---------- sorting mods by what they are ----------
 CATEGORIES = ("song", "module", "ui", "patch", "other")
 WORDS = [  # checked in this order, so a "module pack" is a module and not a song pack
-    ("patch", r"\b(patch|fix|expatch|splitter|thumbnail|restore|limit|loader)"),
-    ("module", r"\b(module|costume|outfit|skin|style|hoodie|dress|uniform|hair)"),
+    ("patch", r"\b(patch(es)?|fix(es)?|expatch|splitter|thumbnails?|restore(d)?|limit|loader)\b"),
+    ("module", r"\b(modules?|costumes?|outfits?|skins?|hoodie|dress|uniform|hair)\b"),
     ("ui", r"\b(ui|hud|theme|font|loading|menu|background|cursor)\b"),
     ("song", r"\b(songs?|pack|pv|cover|vocals?|chart|mix|remix)\b"),
 ]
@@ -273,7 +274,7 @@ def game_files(folder):
                 elif low == "mod_gm_module_tbl.farc": modules.update(module_ids(p))
                 elif not low.startswith("mod_"):
                     files["/".join(parts[rom:] + (n,)).lower()] = p
-            except (OSError, ValueError, EOFError): broken.append(n)
+            except (OSError, ValueError, EOFError, zlib.error): broken.append(n)
     return files, songs, modules
 
 def same_file(a, b):
@@ -352,15 +353,21 @@ def extractors(archive, dest):
     if shutil.which("unrar"): yield ["unrar", "x", "-y", "-p-", a, d + os.sep]
     if shutil.which("unar"): yield ["unar", "-q", "-f", "-D", "-o", d, a]
 
+def real_name(name):
+    """Zips that don't say how names are stored are usually UTF-8, or Shift-JIS from Japanese PCs."""
+    try: raw = name.encode("cp437")
+    except UnicodeError: return name
+    for encoding in ("utf-8", "cp932"):
+        try: return raw.decode(encoding)
+        except UnicodeError: pass
+    return name
+
 def unpack(archive, dest):
     if zipfile.is_zipfile(archive):
         try:
             with zipfile.ZipFile(archive) as z:
                 for info in z.infolist():
-                    # zips made on Japanese PCs often store names as Shift-JIS
-                    if not info.flag_bits & 0x800:
-                        try: info.filename = info.filename.encode("cp437").decode("cp932")
-                        except UnicodeError: pass
+                    if not info.flag_bits & 0x800: info.filename = real_name(info.filename)
                     z.extract(info, dest)
             return
         except (RuntimeError, NotImplementedError, zipfile.BadZipFile):
@@ -405,6 +412,8 @@ def install(archive, filename, replace):
         for src in mods:
             name = stem if src == out else src.name
             name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name).strip(". ") or "mod"
+            taken, number, first = {d.name.lower() for _, d in plan}, 2, name
+            while name.lower() in taken: name, number = "%s (%d)" % (first, number), number + 1
             plan.append((src, base / name))
         clash = [d.name for _, d in plan if d.exists()]
         if clash and not replace: return {"exists": clash}
@@ -432,7 +441,7 @@ def open_thing(target):
     if WINDOWS: os.startfile(target)
     else: subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", target])
 
-def system_dialog(kind, title, start):
+def system_dialog(kind, title, start, idle):
     """Use the desktop's own file window on Linux when there is one. None = not available."""
     if not sys.platform.startswith("linux"): return None
     kde = "KDE" in os.environ.get("XDG_CURRENT_DESKTOP", "")
@@ -445,9 +454,15 @@ def system_dialog(kind, title, start):
             cmd = ["kdialog", "--title", title, "--getexistingdirectory", start]
         else:
             cmd = ["kdialog", "--title", title, "--multiple", "--separate-output", "--getopenfilename", start, "*.zip *.7z *.rar *.ZIP *.7Z *.RAR"]
-        try: r = subprocess.run(cmd, capture_output=True, text=True)
-        except OSError: continue
-        if r.returncode in (0, 1): return [x for x in r.stdout.split("\n") if x]
+        with tempfile.TemporaryFile("w+", errors="surrogateescape") as out:
+            try: p = subprocess.Popen(cmd, stdout=out, stderr=subprocess.DEVNULL)
+            except OSError: continue
+            try:
+                while p.poll() is None: idle(); time.sleep(0.03)
+            except tk.TclError:  # the window was closed
+                p.kill(); return []
+            out.seek(0)
+            if p.returncode in (0, 1): return [x for x in out.read().split("\n") if x]
     return None
 
 # ---------- the window ----------
@@ -460,6 +475,7 @@ LINKS = [("GameBanana", "https://gamebanana.com/games/16522"),
 HELPERS = [("ExPatch", "expatch", "https://gamebanana.com/mods/388083"),
            ("Thumbnail Splitter", "thumbnailsplitter", "https://gamebanana.com/mods/625557")]
 LAUNCH = 'WINEDLLOVERRIDES="dinput8.dll=n,b" %command%'
+EMPTY = {"game": "", "linux": False, "mods": [], "hasMods": False, "loader": False, "loaderOn": True, "isGame": False}
 NAMES = {"en": "English", "es": "Español", "ru": "Русский", "ja": "日本語", "zh": "简体中文"}
 
 class App:
@@ -467,13 +483,14 @@ class App:
         self.root = root
         self.lang = settings().get("lang", "en")
         if self.lang not in LANG: self.lang = "en"
-        self.busy = False; self.running = False; self.starting = 0; self.clashes = []; self.scanned = None; self.asked = ""; self.message = ("", False); self.frame = None
+        self.busy = False; self.picking = False; self.s = dict(EMPTY); self.running = False; self.starting = 0; self.clashes = []; self.scanned = None; self.asked = ""; self.message = ("", False); self.frame = None
         self.search = tk.StringVar(); self.search.trace_add("write", lambda *a: self.fill_list())
         have = set(tkfont.families())
         want = {"en": ["Verdana", "DejaVu Sans"], "es": ["Verdana", "DejaVu Sans"], "ru": ["Verdana", "DejaVu Sans"], "ja": ["MS UI Gothic", "Meiryo", "Noto Sans CJK JP"],
                 "zh": ["Microsoft YaHei", "Noto Sans CJK SC"]}
         self.fonts = {k: next((f for f in v + ["DejaVu Sans", "Noto Sans"] if f in have), "Helvetica") for k, v in want.items()}
         self.pics = {n: tk.PhotoImage(file=str(IMG / (n + ".png"))) for n in ("miku", "rinlen", "icon", "icon-small", "panel-miku", "panel-twins")}
+        root.report_callback_exception = lambda kind, e, tb: self.say(self.error(e), True)
         root.title("Negi Box"); root.configure(bg=BG); root.minsize(820, 600)
         root.geometry("1120x%d" % min(850, root.winfo_screenheight() - 80))
         root.iconphoto(True, self.pics["icon"])
@@ -517,6 +534,7 @@ class App:
 
     def build(self):
         if self.frame: self.frame.destroy()
+        self.listed = None
         f = self.frame = tk.Frame(self.root, bg=BG); f.pack(fill="both", expand=True, padx=16)
         head = tk.Frame(f, bg=BG); head.pack(fill="x", pady=(10, 4))
         tk.Label(head, image=self.pics["icon-small"], bg=BG).pack(side="left", padx=(0, 10))
@@ -530,7 +548,7 @@ class App:
         menu["menu"].configure(bd=0, activeborderwidth=0, bg=BOX, fg=FG, font=self.font(13))
         menu.pack(side="right")
 
-        self.label(f, "Negi Box · Sylvie4Faith/ELFH · " + self.t("fan"), 11, "#6f7a9e").pack(side="bottom", pady=(0, 6))
+        self.label(f, "Negi Box " + VERSION + " · Sylvie4Faith/ELFH · " + self.t("fan"), 11, "#6f7a9e").pack(side="bottom", pady=(0, 6))
         cols = tk.Frame(f, bg=BG); cols.pack(fill="both", expand=True, pady=6)
 
         side = tk.Frame(cols, bg=BG, width=220); side.pack(side="left", fill="y", padx=(0, 18)); side.pack_propagate(False)
@@ -624,7 +642,7 @@ class App:
     def refresh(self):
         try: self.s = state()
         except Exception as e:
-            self.say(self.error(e), True); return
+            self.say(self.error(e), True); self.s = dict(EMPTY)
         s = self.s
         self.path.configure(text=s["game"] or self.t("nogame"))
         self.loader.configure(text="" if not s["game"] else self.t("notgame") if not s["isGame"] else self.t("noloader") if not s["loader"]
@@ -660,7 +678,9 @@ class App:
         name = self.ask(self.t("nameit"), old or None, True)
         if not name: return
         if name in profiles() and not self.ask(self.t("askOver", n=name)): return
-        self.prof.set(name); self.do(save_profile, name); self.say(self.t("saved", n=name))
+        try: save_profile(name)
+        except Exception as e: return self.say(self.error(e), True)
+        self.prof.set(name); self.say(self.t("saved", n=name)); self.refresh()
 
     def del_prof(self):
         name = self.prof.get()
@@ -669,10 +689,14 @@ class App:
     def fill_list(self):
         mods = self.s["mods"]; q = self.search.get().lower()
         self.count.configure(text=self.t("count", on=sum(m["enabled"] for m in mods), all=len(mods)))
-        for w in self.list.winfo_children(): w.destroy()
         shown = [m for m in mods if q in (m["name"] + " " + m["folder"] + " " + m["author"]).lower()]
+        now = repr((self.s["game"], shown, self.clashes, self.busy))
+        if now == self.listed: return
+        self.listed = now
+        place = self.canvas.yview()[0]
+        for w in self.list.winfo_children(): w.destroy()
         if not shown:
-            self.label(self.list, self.t("empty" if self.s["game"] else "nogame"), 13, DIM, wraplength=380).pack(pady=30)
+            self.label(self.list, self.t("nogame" if not self.s["game"] else "nomatch" if mods else "empty"), 13, DIM, wraplength=380).pack(pady=30)
         shown.sort(key=lambda m: (CATEGORIES.index(m["kind"]), m["name"].lower()))
         last = None
         for m in shown:
@@ -699,6 +723,9 @@ class App:
             if others:
                 l = self.label(info, "⚠ " + self.t("clashWith", n=", ".join(others)), 12, "#ffd27a", anchor="w", justify="left"); l.pack(fill="x")
                 l.bind("<Configure>", lambda e: e.widget.configure(wraplength=e.width - 6))
+        self.list.update_idletasks()
+        self.canvas.configure(scrollregion=(0, 0, self.canvas.winfo_width(), self.list.winfo_reqheight()))
+        self.canvas.yview_moveto(place)
 
     def ask(self, text, start=None, typing=False):
         win = tk.Toplevel(self.root, bg="#121730", highlightthickness=0)
@@ -773,8 +800,10 @@ class App:
         check()
 
     def report(self):
+        self.root.configure(cursor="watch"); self.root.update_idletasks()
         try: clashes, songs = scan(self.s["game"])
         except Exception as e: return self.say(self.error(e), True)
+        finally: self.root.configure(cursor="")
         s = self.s; lines = []; need = []
         if not s["loader"]: lines.append(self.t("noloader"))
         elif not s["loaderOn"]: lines.append(self.t("loaderOff"))
@@ -790,7 +819,9 @@ class App:
             lines.append(self.t("clash_" + kind, a=a, b=b) + "".join("\n  " + x for x in items[:6]) + more)
         if not lines: lines = [self.t("allGood")]
         lines.append(self.t("checkNote"))
-        win = tk.Toplevel(self.root, bg="#121730"); win.title(self.t("check")); win.geometry("640x440"); win.transient(self.root)
+        win = tk.Toplevel(self.root, bg="#121730"); win.title(self.t("check")); win.transient(self.root)
+        win.geometry("640x440+%d+%d" % (self.root.winfo_rootx() + max(0, (self.root.winfo_width() - 640) // 2), self.root.winfo_rooty() + 120))
+        win.bind("<Escape>", lambda e: win.destroy()); win.focus_set()
         self.button(win, self.t("ok"), win.destroy, width=8).pack(side="bottom", pady=10)
         if need:
             row = tk.Frame(win, bg="#121730"); row.pack(side="bottom")
@@ -813,7 +844,9 @@ class App:
 
     def pick(self, kind, start):
         title = self.t("pick" if kind == "folder" else "add").lstrip("+ ")
-        got = system_dialog(kind, title, start)
+        self.picking = True
+        try: got = system_dialog(kind, title, start, self.root.update)
+        finally: self.picking = False
         if got is not None: return got
         if kind == "folder":
             p = filedialog.askdirectory(parent=self.root, title=title, initialdir=start)
@@ -822,11 +855,13 @@ class App:
                     filetypes=[("Mods", "*.zip *.7z *.rar *.ZIP *.7Z *.RAR"), ("*", "*")])))
 
     def change_folder(self):
+        if self.picking or self.busy: return
         got = self.pick("folder", self.s["game"] or str(Path.home()))
         if got and Path(got[0]).is_dir():
             save_settings(game=str(Path(got[0]).resolve())); self.asked = ""; self.say(""); self.refresh(); self.offer_folder()
 
     def add(self):
+        if self.picking or self.busy: return
         if not self.s["hasMods"]:
             if not self.ask(self.t("askMods")): return self.say(self.t("nomods"), True)
             self.do(lambda: mods_dir(game_dir()).mkdir(exist_ok=True))
@@ -864,8 +899,12 @@ class App:
 
     def all(self, on):
         def run():
+            failed = None
             for m in list_mods(mods_dir(game_dir())):
-                if m["ok"]: toggle(m["folder"], on)
+                if not m["ok"]: continue
+                try: toggle(m["folder"], on)
+                except OSError as e: failed = e
+            if failed: raise failed
         self.do(run)
 
     def remove(self, m):
@@ -879,6 +918,9 @@ class App:
 
 def main():
     root = tk.Tk(className="NegiBox")
+    if os.environ.get("APPDIR"):
+        # AppImage: Tk is loaded now, so don't hand our private paths to Steam, file pickers and the browser
+        for k in ("TCL_LIBRARY", "TK_LIBRARY", "TKPATH", "SSL_CERT_FILE"): os.environ.pop(k, None)
     App(root)
     root.mainloop()
 
